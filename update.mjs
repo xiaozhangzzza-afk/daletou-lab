@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const src='https://datachart.500.com/dlt/history/newinc/history.php'
 const [csv,html]=process.argv.slice(2)
-const data=csv?fs.readFileSync(csv,'utf8').trim().split(/\r?\n/).slice(1).map(line=>{
+const data=csv && csv!=='-'?fs.readFileSync(csv,'utf8').trim().split(/\r?\n/).slice(1).map(line=>{
  const [id,date,...n]=line.split(',')
  return [id,date,...n.slice(0,7).map(Number)]
 }):JSON.parse(fs.readFileSync('draws.json'))
