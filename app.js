@@ -50,7 +50,7 @@ function show(){
  $('balls').replaceChildren()
  current[0].forEach((n,i)=>{
  const el=document.createElement('button'),set=locks[+(i>=5)]
- el.className='ball';el.textContent=pad(n)
+ el.className='ball';el.dataset.number=n;el.textContent=pad(n)
  function mark(){el.classList.toggle('locked',set.has(n));el.setAttribute('aria-pressed',set.has(n));el.setAttribute('aria-label',(i<5?'前区':'后区')+pad(n)+' 锁定')}
  el.onclick=()=>{if(set.has(n))set.delete(n);else set.add(n);mark()
  const k=locks[0].size+locks[1].size
@@ -60,17 +60,13 @@ function show(){
  $('batch').innerHTML=current.length>1?current.map((a,i)=>ticket('第 '+(i+1)+' 注',a)).join(''):''
 }
 function ticket(label,a){return '<div class="ticket"><span>'+label+'</span><div>'+mini(a)+'</div></div>'}
-function preview(){current=[pick()];show();$('status').textContent='●　'+$('mode').value+'预览'}
+function preview(){current=[pick()];show();$('status').textContent='●　'+$('mode').value+ ' · 预览'}
 $('go').onclick=async()=>{
  const controls=document.querySelectorAll('button,select')
  controls.forEach(e=>e.disabled=true)
- $('go').textContent='摇奖中…'
+ $('go').textContent='摇奖中…';$('batch').replaceChildren()
  const group=Array.from({length:+$('count').value},pick)
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
- $('balls').classList.add('rolling')
- const id=setInterval(()=>document.querySelectorAll('.ball:not(.locked)').forEach(e=>e.textContent=pad(1+Math.floor(Math.random()*(e.matches(':nth-child(n+6)')?12:35)))),65)
- await new Promise(r=>setTimeout(r,950));clearInterval(id);$('balls').classList.remove('rolling')
- }
+ await playDraw(group[0],locks)
  current=group;show()
  const label=new Date().toLocaleString('zh-CN')+' · '+$('mode').value+' · '+$('period').selectedOptions[0].text+' 截至 '+data[0][0]
  saved=group.map(a=>({label,a})).concat(saved).slice(0,200)
