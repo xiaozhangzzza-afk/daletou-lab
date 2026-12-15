@@ -51,20 +51,20 @@ function scoreboard(){
 scoreboard()
 let lastIndex=-1
 function challenge(){
- // Descending history. Leave enough older draws for the selected strategy.
- const size=+$('period').value
+ const size=isUniform()?0:+$('period').value
  const available=data.length-(size===99999?100:size)
  let index
  do{index=crypto.getRandomValues(new Uint32Array(1))[0]%available}while(index===lastIndex&&available>1)
  lastIndex=index
+ // Newest first: the first eligible reference is the draw immediately before the target.
  const past=data.slice(index+1,index+1+size)
- openBoard({draw:data[index],past})
+ openBoard({draw:data[index],past,mode:$('mode').value})
 }
 $('challenge').onclick=challenge
 $('choose').onclick=()=>openBoard()
 function openBoard(round){
  const sets=round?[new Set(),new Set()]:locks.map(set=>new Set(set))
- const intro=round?'已抽取一期历史开奖。自己选满 7 个号，或按「'+$('mode').value+'」补齐。'+($('mode').selectedIndex===3?'各号码等权。':'只参考该期之前的 '+round.past.length+' 期。'):'选中的号码会锁定到每一注，留空的位置由摇奖机补齐。'
+ const intro=round?'已抽取一期历史开奖。自己选满 7 个号，或按「'+round.mode+'」补齐。'+(round.past.length?'只参考该期之前的 '+round.past.length+' 期。':'各号码等权，不参考历史。'):'选中的号码会锁定到每一注，留空的位置由摇奖机补齐。'
  modal(round?'往期猜号挑战':'自选号码','<p class="introText">'+intro+'</p><div id="boards"></div><div class="pickerActions"><button id="reset">清空</button><button id="fill">补齐号码</button><button class="primary" id="confirm"></button></div>')
  const boards=[]
  ;[35,12].forEach((max,z)=>{
@@ -96,7 +96,9 @@ function openBoard(round){
  }
  $('reset').onclick=()=>{sets.forEach(s=>s.clear());sync()}
  $('fill').onclick=()=>{
-  const a=pick(sets,round?calculateWeights(round.past):stats)
+  let weights
+  if(round)weights=round.past.length?calculateWeights(round.past,round.mode):uniformPool
+  const a=pick(sets,weights)
   a.forEach((n,i)=>sets[+(i>=5)].add(n));sync()
  }
  $('confirm').onclick=()=>{
@@ -107,11 +109,16 @@ function openBoard(round){
 }
 function reveal([id,date,...answer],guess){
  const hits=compare(guess,answer),total=hits.flat().length
+ const details=hits.map((nums,z)=>{
+  const summary=(z?'后区 ':'前区 ')+nums.length+(z?'/2':'/5')
+  const text=nums.length?'命中 '+nums.map(pad).join('、'):'未命中'
+  return '<p>'+summary+'<span>'+text+'</span></p>'
+ }).join('')
  score.rounds++;score.best=Math.max(total,score.best)
  scoreboard()
  modal('第 '+id+' 期 · '+date,
  '<div class="revealPanel"><div class="tally">命中 <strong>'+total+'</strong> / 7</div>'+
- '<p>前区 '+hits[0].length+' 个　·　后区 '+hits[1].length+' 个</p></div>'+
+ '<div class="hitDetails">'+details+'</div></div>'+
  '<p>你的号码</p>'+comparison(guess,hits)+'<p>历史开奖</p>'+comparison(answer,hits)+
  '<p>同一区内猜中的球会亮起。成绩只计入往期挑战。</p>'+
  '<div class="pickerActions"><button id="saveGuess"></button><button class="primary" id="again">再猜一期</button></div>')

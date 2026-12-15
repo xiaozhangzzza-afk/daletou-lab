@@ -1,33 +1,44 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>星球乐透 · 大乐透模拟摇奖</title><link rel="stylesheet" href="style.css?v=2">
 <link rel="stylesheet" href="arcade.css"><canvas id="sky"></canvas><header><div class="wrap row"><strong><svg width="42" height="38" viewBox="0 0 44 38"><circle cx="22" cy="19" r="14" fill="#ffc652"/><ellipse cx="22" cy="19" rx="22" ry="6" stroke="#fff6d3" fill="none" stroke-width="3" transform="rotate(-28 22 19)"/><path d="M36 0l2 5 5 2-5 2-2 5-2-5-5-2 5-2" fill="white"/></svg>星球乐透</strong><nav><button id="sound">♫ 音效关</button><button id="archive">历史开奖</button><button id="log">我的记录</button></nav></div></header>
-<link rel="stylesheet" href="guide.css?v=3">
-<link rel="stylesheet" href="play.css?v=4">
+<link rel="stylesheet" href="guide.css?v=5">
+<link rel="stylesheet" href="play.css?v=5">
 <main class="wrap">
 <div class="machine"><canvas width="1000" height="800" id="orb"></canvas><h1>大乐透摇奖机</h1></div><section class="stage">
 <div class="row"><small id="status" aria-live="polite">●　准备中</small><div class="actions"><button id="choose" disabled>＋ 自选号码</button><button id="star" disabled>☆ 收藏</button><button id="copy">⧉ 复制号码</button></div></div>
 <div id="balls"></div>
 <div class="hint" id="hint">点击球号锁定，再次摇奖时保留</div>
 <div class="controls">
-<label>选号策略<select id="mode"><option>综合加权</option><option>热号优先</option><option>遗漏优先</option><option>均匀随机</option></select></label>
-<label>统计范围<select id="period"><option value="30">近 30 期</option><option value="100" selected>近 100 期</option><option value="500">近 500 期</option><option value="99999">全部历史</option></select></label>
+<div class="settings">
+<label>选号策略<select id="mode" aria-describedby="strategyNote">
+<option selected>均匀随机</option>
+<optgroup label="进阶模拟">
+<option>综合加权</option><option>热号优先</option><option>遗漏优先</option>
+</optgroup>
+</select></label>
+<label id="periodLabel" hidden>统计范围<select id="period" disabled><option value="30">近 30 期</option><option value="100" selected>近 100 期</option><option value="500">近 500 期</option><option value="99999">全部历史</option></select></label>
 <label>生成注数<select id="count"><option value="1">1 注</option><option value="5">5 注</option><option value="10">10 注</option></select></label>
-<button id="go" disabled>开始摇奖</button></div>
+<p id="strategyNote">历史统计只改变模拟选号方式，不提高真实中奖概率</p>
+</div>
+<div class="playButtons">
+<button id="go" disabled>开始摇奖</button>
+<button id="challenge" disabled><span><strong>往期猜号挑战</strong><span id="score">随机抽一期，猜猜能中几个</span></span></button>
+</div>
+</div>
 <div id="batch"></div></section>
-<button id="challenge" disabled><span class="badge">★</span><span><strong>往期猜号挑战</strong><span id="score">随机抽一期，猜猜能中几个</span></span><span class="arrow">›</span></button>
-<aside aria-labelledby="guide-title">
-<h2 id="guide-title">新手教程</h2>
+<details class="guide">
+<summary>怎么玩</summary>
 <ol>
-<li><h3>选策略和期数</h3>新手用「综合加权」和「近 100 期」。不参考历史就选「均匀随机」。</li>
+<li><h3>选择策略</h3>默认「均匀随机」，每个号码等权。想参考历史，在「选号策略」的「进阶模拟」分组中选择策略和统计范围。</li>
 <li><h3>锁住喜欢的号码（可选）</h3>点「自选号码」指定数字，或点球锁定。每注保留带 ✓ 的号码。</li>
 <li><h3>选注数，点「开始摇奖」</h3>可选 1、5 或 10 注。每注有 <em>5 个金球</em>（前区）和 <em>2 个蓝球</em>（后区）。</li>
-<li><h3>复制或回看</h3>点 ☆ 收藏单注。「我的记录」可看收藏、核对下一期或导出记录。</li>
+<li><h3>查看结果</h3>点 ☆ 收藏单注，在「我的记录」回看。也可以点「往期猜号挑战」，自选或补齐 7 个号码后揭晓答案。</li>
 </ol>
-</aside>
-<div class="latest row"><span id="last">读取历史开奖中…</span><div id="previous"></div><button id="about">ⓘ 模型说明</button></div><p class="note">历史统计仅用于模拟选号，无法预测真实开奖或提高中奖概率。</p>
+</details>
+<div class="latest row"><span id="last">读取历史开奖中…</span><div id="previous"></div><button id="about">ⓘ 模型说明</button></div>
 <section><div class="row"><h2>号码分布</h2><div class="switch"><button class="on" id="front">前区</button><button id="back">后区</button></div></div>
 <p id="range"></p><div id="chart"></div><p id="detail"></p></section>
 <footer id="source"></footer>
-</main><dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="关闭">✕</button></div><div id="body"></div></dialog><div role="status" id="toast"></div><script src="machine.js"></script><script src="app.js?v=4"></script><script src="play.js?v=4"></script></html>
+</main><dialog aria-labelledby="title"><div class="row"><h2 id="title"></h2><button id="close" aria-label="关闭">✕</button></div><div id="body"></div></dialog><div role="status" id="toast"></div><script src="machine.js"></script><script src="app.js?v=5"></script><script src="play.js?v=5"></script></html>
 
 

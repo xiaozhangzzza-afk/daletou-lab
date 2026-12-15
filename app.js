@@ -5,7 +5,13 @@ let data,stats,zone=0,current=[],saved=[],timer
 const locks=[new Set(),new Set()]
 try{saved=JSON.parse(localStorage.dlt||'[]')}catch{}
 function toast(msg){$('toast').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2000)}
-function calculateWeights(rows){
+const uniformPool=[35,12].map(max=>Array.from({length:max},(_,i)=>({n:i+1,w:1})))
+function isUniform(){return $('mode').value==='均匀随机'}
+function syncPeriod(){
+ $('periodLabel').hidden=isUniform()
+ $('period').disabled=isUniform()
+}
+function calculateWeights(rows,mode){
  return [35,12].map((max,z)=>{
  const sets=rows.map(r=>z?r.slice(7):r.slice(2,7))
  return Array.from({length:max},(_,i)=>{
@@ -14,13 +20,16 @@ function calculateWeights(rows){
  const hot=(count+2)/(rows.length*(z?2:5)/max+2)
  const recent=(hits.slice(0,10).filter(Boolean).length+2)/(10*(z?2:5)/max+2)
  const cold=1+Math.min(20,gap)/10
- return {n,count,gap,w:[.55*hot+.3*recent+.15*cold,hot,cold,1][$('mode').selectedIndex]}
+ const w={'综合加权':.55*hot+.3*recent+.15*cold,'热号优先':hot,'遗漏优先':cold}
+ return {n,count,gap,w:w[mode]??1}
  })
  })
 }
 function analyze(){
- const rows=data.slice(0,+$('period').value)
- stats=calculateWeights(rows)
+ syncPeriod()
+ // The random mode's chart is descriptive only. Sampling uses uniformPool.
+ const rows=data.slice(0,isUniform()?100:+$('period').value)
+ stats=calculateWeights(rows,$('mode').value)
  $('range').textContent=rows.at(-1)[0]+' – '+rows[0][0]+' 期　·　共 '+rows.length+' 期　·　出现次数'
  chart()
  preview()
@@ -28,6 +37,7 @@ function analyze(){
 function chart(){
  $('front').classList.toggle('on',!zone);$('back').classList.toggle('on',!!zone)
  const a=stats[zone],max=Math.max(...a.map(x=>x.count))
+ $('chart').classList.toggle('dense',max>=100 && !zone)
  $('chart').replaceChildren()
  for(const x of a){
  const el=document.createElement('button')
@@ -38,7 +48,7 @@ function chart(){
  }
  $('chart').children[a.findIndex(x=>x.count===max)].click()
 }
-function pick(fixed=locks,weights=stats){
+function pick(fixed=locks,weights=isUniform()?uniformPool:stats){
  return weights.flatMap((a,z)=>{
  const out=[...fixed[z]],pool=a.filter(x=>!fixed[z].has(x.n))
  while(out.length<(z?2:5)){
@@ -65,20 +75,24 @@ function show(){
 function ticket(label,a){return '<div class="ticket"><span>'+label+'</span><div>'+mini(a)+'</div></div>'}
 function preview(){current=[pick()];show();$('status').textContent='●　'+$('mode').value+ ' · 预览'}
 $('go').onclick=async()=>{
- const controls=document.querySelectorAll('button,select')
+ const controls=document.querySelectorAll('button:enabled,select:enabled')
  controls.forEach(e=>e.disabled=true)
  $('go').textContent='摇奖中…';$('batch').replaceChildren()
  const total=locks[0].size+locks[1].size===7?1:+$('count').value
  const group=Array.from({length:total},()=>pick())
  await playDraw(group[0],locks)
  current=group;show()
- const label=new Date().toLocaleString('zh-CN')+' · '+$('mode').value+' · '+$('period').selectedOptions[0].text+' 截至 '+data[0][0]
+ const periodText=isUniform()?'':' · '+$('period').selectedOptions[0].text
+ const label=new Date().toLocaleString('zh-CN')+' · '+$('mode').value+periodText+' 截至 '+data[0][0]
  saved=group.map(a=>({label,a,issue:data[0][0]})).concat(saved).slice(0,200)
  try{localStorage.dlt=JSON.stringify(saved)}catch{toast('记录仅本次有效')}
  $('status').textContent='●　'+$('mode').value+' · 已生成 '+group.length+' 注'
  controls.forEach(e=>e.disabled=false);$('go').textContent='再摇一次';updateHint()
 }
-$('period').onchange=$('mode').onchange=analyze
+$('period').onchange=$('mode').onchange=()=>{
+ saveStore('dlt-settings',{mode:$('mode').value,period:$('period').value})
+ analyze()
+}
 $('front').onclick=()=>{zone=0;chart()};$('back').onclick=()=>{zone=1;chart()}
 $('copy').onclick=async()=>{const s=current.map(format).join('\n');try{await navigator.clipboard.writeText(s);toast('已复制 '+current.length+' 注')}catch{prompt('请复制号码',s)}}
 function modal(title,html){$('title').textContent=title;$('body').innerHTML=html;if(!dialog.open)dialog.showModal();dialog.scrollTop=0}
@@ -98,7 +112,10 @@ function start(){return fetch('draws.json',{cache:'no-cache'}).then(r=>r.json())
  $('last').textContent='最近收录　第 '+id+' 期　'+d
  $('previous').innerHTML=mini(n)
  $('source').innerHTML='收录 '+data.length+' 期　·　数据来源　<a href="https://github.com/yanboishere/dlt-lottery-analysis">历史档案</a> / <a href="https://datachart.500.com/dlt/history/history.shtml">500 开奖数据</a>　·　非官方网站'
- analyze()
  document.querySelectorAll('main button,main select,#archive').forEach(e=>e.disabled=false)
- updateHint()
+ const preferences=readStore('dlt-settings',{})
+ for(const id of ['mode','period']){
+  if([...$(id).options].some(item=>item.value===preferences[id]))$(id).value=preferences[id]
+ }
+ analyze()
 }).catch(()=>{$('last').textContent='历史数据加载失败，请刷新重试'})}
